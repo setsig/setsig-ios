@@ -1,5 +1,9 @@
 import Foundation
 
+private struct APIEnvelope<T: Decodable>: Decodable {
+    let data: T
+}
+
 public final class SetsigClient: @unchecked Sendable {
     public let config: SetsigConfig
     private let session: URLSession
@@ -20,7 +24,7 @@ public final class SetsigClient: @unchecked Sendable {
         urlReq.httpMethod = "POST"
         urlReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlReq.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
-        urlReq.setValue("sdk-ios/0.8.0", forHTTPHeaderField: "X-Setsig-Client")
+        urlReq.setValue("sdk-ios/1.0.1", forHTTPHeaderField: "X-Setsig-Client")
 
         let encoder = JSONEncoder()
         urlReq.httpBody = try encoder.encode(request)
@@ -72,8 +76,8 @@ public final class SetsigClient: @unchecked Sendable {
         }
 
         let decoder = JSONDecoder()
-        if let envelope = try? decoder.decode([String: VerifySessionResponse].self, from: data), let parsed = envelope["data"] {
-            return parsed
+        if let envelope = try? decoder.decode(APIEnvelope<VerifySessionResponse>.self, from: data) {
+            return envelope.data
         }
         return try decoder.decode(VerifySessionResponse.self, from: data)
     }
@@ -85,7 +89,7 @@ public final class SetsigClient: @unchecked Sendable {
         urlReq.httpMethod = "POST"
         urlReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlReq.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
-        urlReq.setValue("sdk-ios/0.8.0", forHTTPHeaderField: "X-Setsig-Client")
+        urlReq.setValue("sdk-ios/1.0.1", forHTTPHeaderField: "X-Setsig-Client")
 
         let body: [String: Any] = [
             "venue_id": venueID,
@@ -95,28 +99,36 @@ public final class SetsigClient: @unchecked Sendable {
 
         let (data, _) = try await session.data(for: urlReq)
         let decoder = JSONDecoder()
-        if let envelope = try? decoder.decode([String: KioskTokenResponse].self, from: data), let parsed = envelope["data"] {
-            return parsed
+        if let envelope = try? decoder.decode(APIEnvelope<KioskTokenResponse>.self, from: data) {
+            return envelope.data
         }
         return try decoder.decode(KioskTokenResponse.self, from: data)
     }
 
     /// Acquires a presigned URL to upload a visual proof photo directly to the cloud.
-    public func acquireVisualProofUploadURL(venueID: String) async throws -> VerifyIntentResponse {
+    public func acquireVisualProofUploadURL(
+        venueID: String,
+        clientToken: String,
+        contentType: String = "image/webp"
+    ) async throws -> VerifyIntentResponse {
         let endpoint = config.baseURL.appendingPathComponent("v1/sessions/verify-intent")
         var urlReq = URLRequest(url: endpoint)
         urlReq.httpMethod = "POST"
         urlReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlReq.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
-        urlReq.setValue("sdk-ios/0.8.0", forHTTPHeaderField: "X-Setsig-Client")
+        urlReq.setValue("sdk-ios/1.0.1", forHTTPHeaderField: "X-Setsig-Client")
 
-        let body = ["venue_id": venueID]
+        let body: [String: Any] = [
+            "venue_id": venueID,
+            "client_token": clientToken,
+            "content_type": contentType
+        ]
         urlReq.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, _) = try await session.data(for: urlReq)
         let decoder = JSONDecoder()
-        if let envelope = try? decoder.decode([String: VerifyIntentResponse].self, from: data), let parsed = envelope["data"] {
-            return parsed
+        if let envelope = try? decoder.decode(APIEnvelope<VerifyIntentResponse>.self, from: data) {
+            return envelope.data
         }
         return try decoder.decode(VerifyIntentResponse.self, from: data)
     }
